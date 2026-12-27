@@ -1,15 +1,77 @@
 <?php
+if (!defined('ABSPATH')) {
+  exit;
+}
+
 class WP_Resume_Builder_Settings
 {
+  const OPTION_NAME = 'wp_resume_builder_options';
+  const TABS = array('personal', 'objective', 'experience', 'education', 'skills', 'design');
+
+  /**
+   * Which tab each field belongs to. Up to 1.0.1 every field was saved under
+   * "personal"; get_options() moves such fields to their own tab.
+   */
+  const FIELD_TABS = array(
+    'disable_objective' => 'objective',
+    'objective_title' => 'objective',
+    'objective_text' => 'objective',
+    'disable_experience' => 'experience',
+    'experience_title' => 'experience',
+    'experience_entries' => 'experience',
+    'disable_education' => 'education',
+    'education_title' => 'education',
+    'education_entries' => 'education',
+    'disable_skills' => 'skills',
+    'skills_title' => 'skills',
+    'skills' => 'skills',
+    'primary_color' => 'design',
+    'secondary_color' => 'design',
+    'text_color' => 'design',
+    'background_color' => 'design',
+    'font_family' => 'design',
+  );
+
+  const FONTS = array(
+    'Arial, sans-serif' => 'Arial',
+    'Helvetica, sans-serif' => 'Helvetica',
+    'Georgia, serif' => 'Georgia',
+    'Times New Roman, serif' => 'Times New Roman',
+    'Courier New, monospace' => 'Courier New'
+  );
+
   private $options;
   private $active_tab;
-  private $option_name = 'wp_resume_builder_options';
+  /** The tab whose fields are being printed. */
+  private $current_tab;
 
   public function init()
   {
     add_action('admin_menu', array($this, 'add_plugin_page'));
     add_action('admin_init', array($this, 'page_init'));
     add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_scripts'));
+  }
+
+  /**
+   * The saved resume, with fields that older versions stored under "personal" moved to their tab.
+   */
+  public static function get_options()
+  {
+    $options = get_option(self::OPTION_NAME, array());
+    if (!is_array($options)) {
+      return array();
+    }
+    if (!empty($options['personal']) && is_array($options['personal'])) {
+      foreach (self::FIELD_TABS as $field => $tab) {
+        if (array_key_exists($field, $options['personal'])) {
+          if (!isset($options[$tab][$field])) {
+            $options[$tab][$field] = $options['personal'][$field];
+          }
+          unset($options['personal'][$field]);
+        }
+      }
+    }
+    return $options;
   }
 
   public function add_plugin_page()
@@ -30,14 +92,24 @@ class WP_Resume_Builder_Settings
     }
     wp_enqueue_style('wp-color-picker');
     wp_enqueue_script('wp-color-picker');
-    wp_enqueue_style('wp-resume-builder-admin', plugin_dir_url(__FILE__) . '../assets/css/admin-style.css', array(), '1.0.0');
-    wp_enqueue_script('wp-resume-builder-admin', plugin_dir_url(__FILE__) . '../assets/js/admin-script.js', array('jquery', 'wp-color-picker'), '1.0.0', true);
+    wp_enqueue_style('wp-resume-builder-admin', WP_RESUME_BUILDER_PLUGIN_URL . 'assets/css/admin-style.css', array(), WP_RESUME_BUILDER_VERSION);
+    wp_enqueue_script('wp-resume-builder-admin', WP_RESUME_BUILDER_PLUGIN_URL . 'assets/js/admin-script.js', array('jquery', 'wp-color-picker'), WP_RESUME_BUILDER_VERSION, true);
   }
 
   public function create_admin_page()
   {
-    $this->options = get_option($this->option_name, array());
-    $this->active_tab = isset($_GET['tab']) ? $_GET['tab'] : 'personal';
+    $this->options = self::get_options();
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks the visible tab.
+    $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'personal';
+    $this->active_tab = in_array($tab, self::TABS, true) ? $tab : 'personal';
+    $labels = array(
+      'personal' => 'Personal Info',
+      'objective' => 'Objective',
+      'experience' => 'Experience',
+      'education' => 'Education',
+      'skills' => 'Skills',
+      'design' => 'Design',
+    );
 ?>
     <div class="wrap">
       <h1>WP Resume Builder Settings</h1>
@@ -47,12 +119,9 @@ class WP_Resume_Builder_Settings
         <code>[wp_resume]</code>
       </div>
       <h2 class="nav-tab-wrapper">
-        <a href="?page=wp-resume-builder&tab=personal" class="nav-tab <?php echo $this->active_tab == 'personal' ? 'nav-tab-active' : ''; ?>">Personal Info</a>
-        <a href="?page=wp-resume-builder&tab=objective" class="nav-tab <?php echo $this->active_tab == 'objective' ? 'nav-tab-active' : ''; ?>">Objective</a>
-        <a href="?page=wp-resume-builder&tab=experience" class="nav-tab <?php echo $this->active_tab == 'experience' ? 'nav-tab-active' : ''; ?>">Experience</a>
-        <a href="?page=wp-resume-builder&tab=education" class="nav-tab <?php echo $this->active_tab == 'education' ? 'nav-tab-active' : ''; ?>">Education</a>
-        <a href="?page=wp-resume-builder&tab=skills" class="nav-tab <?php echo $this->active_tab == 'skills' ? 'nav-tab-active' : ''; ?>">Skills</a>
-        <a href="?page=wp-resume-builder&tab=design" class="nav-tab <?php echo $this->active_tab == 'design' ? 'nav-tab-active' : ''; ?>">Design</a>
+        <?php foreach ($labels as $tab => $label) : ?>
+          <a href="<?php echo esc_url('?page=wp-resume-builder&tab=' . $tab); ?>" class="nav-tab <?php echo $this->active_tab === $tab ? 'nav-tab-active' : ''; ?>"><?php echo esc_html($label); ?></a>
+        <?php endforeach; ?>
       </h2>
       <form method="post" action="options.php">
         <?php
@@ -68,9 +137,9 @@ class WP_Resume_Builder_Settings
 
   private function render_all_tabs()
   {
-    $tabs = array('personal', 'objective', 'experience', 'education', 'skills', 'design');
-    foreach ($tabs as $tab) {
-      echo '<div id="wp-resume-builder-tab-' . $tab . '" class="wp-resume-builder-tab" style="display: ' . ($this->active_tab == $tab ? 'block' : 'none') . ';">';
+    foreach (self::TABS as $tab) {
+      $this->current_tab = $tab;
+      echo '<div id="wp-resume-builder-tab-' . esc_attr($tab) . '" class="wp-resume-builder-tab" style="display: ' . ($this->active_tab === $tab ? 'block' : 'none') . ';">';
       $this->render_tab($tab);
       echo '</div>';
     }
@@ -108,9 +177,9 @@ class WP_Resume_Builder_Settings
       'email' => 'Email',
       'phone' => 'Phone',
       'website' => 'Website',
-      'linkedin' => 'LinkedIn',
-      'twitter' => 'Twitter',
-      'github' => 'GitHub'
+      'linkedin' => 'LinkedIn (username or profile URL)',
+      'twitter' => 'Twitter / X (username or profile URL)',
+      'github' => 'GitHub (username or profile URL)'
     );
 
     foreach ($fields as $field => $label) {
@@ -158,65 +227,65 @@ class WP_Resume_Builder_Settings
 
   private function render_design_fields()
   {
-    $this->render_color_field('primary_color', 'Primary Color');
-    $this->render_color_field('secondary_color', 'Secondary Color');
+    $this->render_color_field('primary_color', 'Primary Color (headings)');
+    $this->render_color_field('secondary_color', 'Secondary Color (links and dates)');
     $this->render_color_field('text_color', 'Text Color');
     $this->render_color_field('background_color', 'Background Color');
-    $this->render_select_field('font_family', 'Font Family', array(
-      'Arial, sans-serif' => 'Arial',
-      'Helvetica, sans-serif' => 'Helvetica',
-      'Georgia, serif' => 'Georgia',
-      'Times New Roman, serif' => 'Times New Roman',
-      'Courier New, monospace' => 'Courier New'
-    ));
+    $this->render_select_field('font_family', 'Font Family', self::FONTS);
+  }
+
+  private function field_value($field)
+  {
+    return $this->options[$this->current_tab][$field] ?? '';
+  }
+
+  private function field_name($field)
+  {
+    return self::OPTION_NAME . '[' . $this->current_tab . '][' . $field . ']';
   }
 
   private function render_text_field($field, $label)
   {
-    $value = isset($this->options[$this->active_tab][$field]) ? esc_attr($this->options[$this->active_tab][$field]) : '';
     echo "<div class='wp-resume-builder-field'>";
-    echo "<label for='$field'>$label</label>";
-    echo "<input type='text' id='$field' name='wp_resume_builder_options[{$this->active_tab}][$field]' value='$value' />";
+    echo "<label for='" . esc_attr($field) . "'>" . esc_html($label) . "</label>";
+    echo "<input type='text' id='" . esc_attr($field) . "' name='" . esc_attr($this->field_name($field)) . "' value='" . esc_attr($this->field_value($field)) . "' />";
     echo "</div>";
   }
 
   private function render_textarea_field($field, $label)
   {
-    $value = isset($this->options[$this->active_tab][$field]) ? esc_textarea($this->options[$this->active_tab][$field]) : '';
     echo "<div class='wp-resume-builder-field'>";
-    echo "<label for='$field'>$label</label>";
-    echo "<textarea id='$field' name='wp_resume_builder_options[{$this->active_tab}][$field]'>$value</textarea>";
+    echo "<label for='" . esc_attr($field) . "'>" . esc_html($label) . "</label>";
+    echo "<textarea id='" . esc_attr($field) . "' name='" . esc_attr($this->field_name($field)) . "'>" . esc_textarea($this->field_value($field)) . "</textarea>";
     echo "</div>";
   }
 
   private function render_checkbox_field($field, $label)
   {
-    $checked = isset($this->options[$this->active_tab][$field]) && $this->options[$this->active_tab][$field] ? 'checked' : '';
     echo "<div class='wp-resume-builder-field'>";
-    echo "<label for='$field'>";
-    echo "<input type='checkbox' id='$field' name='wp_resume_builder_options[{$this->active_tab}][$field]' value='1' $checked />";
-    echo " $label</label>";
+    echo "<label for='" . esc_attr($field) . "'>";
+    echo "<input type='checkbox' id='" . esc_attr($field) . "' name='" . esc_attr($this->field_name($field)) . "' value='1' " . checked((bool) $this->field_value($field), true, false) . " />";
+    echo ' ' . esc_html($label) . '</label>';
     echo "</div>";
   }
 
   private function render_color_field($field, $label)
   {
-    $value = isset($this->options[$this->active_tab][$field]) ? esc_attr($this->options[$this->active_tab][$field]) : '';
     echo "<div class='wp-resume-builder-field'>";
-    echo "<label for='$field'>$label</label>";
-    echo "<input type='text' id='$field' name='wp_resume_builder_options[{$this->active_tab}][$field]' value='$value' class='wp-resume-builder-color-picker' />";
+    echo "<label for='" . esc_attr($field) . "'>" . esc_html($label) . "</label>";
+    echo "<input type='text' id='" . esc_attr($field) . "' name='" . esc_attr($this->field_name($field)) . "' value='" . esc_attr($this->field_value($field)) . "' class='wp-resume-builder-color-picker' />";
     echo "</div>";
   }
 
   private function render_select_field($field, $label, $options)
   {
-    $value = isset($this->options[$this->active_tab][$field]) ? esc_attr($this->options[$this->active_tab][$field]) : '';
+    $value = $this->field_value($field);
     echo "<div class='wp-resume-builder-field'>";
-    echo "<label for='$field'>$label</label>";
-    echo "<select id='$field' name='wp_resume_builder_options[{$this->active_tab}][$field]'>";
+    echo "<label for='" . esc_attr($field) . "'>" . esc_html($label) . "</label>";
+    echo "<select id='" . esc_attr($field) . "' name='" . esc_attr($this->field_name($field)) . "'>";
+    echo "<option value=''>" . esc_html__('Theme default', 'resume-builder') . "</option>";
     foreach ($options as $option_value => $option_label) {
-      $selected = $value === $option_value ? 'selected' : '';
-      echo "<option value='$option_value' $selected>$option_label</option>";
+      echo "<option value='" . esc_attr($option_value) . "' " . selected($value, $option_value, false) . ">" . esc_html($option_label) . "</option>";
     }
     echo "</select>";
     echo "</div>";
@@ -224,12 +293,13 @@ class WP_Resume_Builder_Settings
 
   private function render_repeater_field($field, $label, $sub_fields)
   {
-    echo "<div class='wp-resume-builder-field wp-resume-builder-repeater' data-field='$field'>";
-    echo "<label>$label</label>";
+    echo "<div class='wp-resume-builder-field wp-resume-builder-repeater' data-field='" . esc_attr($field) . "'>";
+    echo "<label>" . esc_html($label) . "</label>";
     echo "<div class='wp-resume-builder-repeater-items'>";
 
-    if (isset($this->options[$this->active_tab][$field]) && is_array($this->options[$this->active_tab][$field])) {
-      foreach ($this->options[$this->active_tab][$field] as $index => $item) {
+    $items = $this->field_value($field);
+    if (is_array($items)) {
+      foreach (array_values($items) as $index => $item) {
         $this->render_repeater_item($field, $sub_fields, $index, $item);
       }
     }
@@ -239,7 +309,7 @@ class WP_Resume_Builder_Settings
     echo "</div>";
 
     // Template for new items
-    echo "<script type='text/template' id='tmpl-wp-resume-builder-$field-item'>";
+    echo "<script type='text/template' id='tmpl-wp-resume-builder-" . esc_attr($field) . "-item'>";
     $this->render_repeater_item($field, $sub_fields, '{{data.index}}');
     echo "</script>";
   }
@@ -248,13 +318,15 @@ class WP_Resume_Builder_Settings
   {
     echo "<div class='wp-resume-builder-repeater-item'>";
     foreach ($sub_fields as $sub_field => $sub_label) {
-      $value = isset($item[$sub_field]) ? esc_attr($item[$sub_field]) : '';
+      $value = $item[$sub_field] ?? '';
+      $id = "{$field}_{$index}_{$sub_field}";
+      $name = $this->field_name($field) . "[$index][$sub_field]";
       echo "<div class='wp-resume-builder-sub-field'>";
-      echo "<label for='{$field}_{$index}_{$sub_field}'>$sub_label</label>";
+      echo "<label for='" . esc_attr($id) . "'>" . esc_html($sub_label) . "</label>";
       if ($sub_field === 'description') {
-        echo "<textarea id='{$field}_{$index}_{$sub_field}' name='wp_resume_builder_options[{$this->active_tab}][$field][$index][$sub_field]'>$value</textarea>";
+        echo "<textarea id='" . esc_attr($id) . "' name='" . esc_attr($name) . "'>" . esc_textarea($value) . "</textarea>";
       } else {
-        echo "<input type='text' id='{$field}_{$index}_{$sub_field}' name='wp_resume_builder_options[{$this->active_tab}][$field][$index][$sub_field]' value='$value' />";
+        echo "<input type='text' id='" . esc_attr($id) . "' name='" . esc_attr($name) . "' value='" . esc_attr($value) . "' />";
       }
       echo "</div>";
     }
@@ -266,17 +338,19 @@ class WP_Resume_Builder_Settings
   {
     register_setting(
       'wp_resume_builder_option_group',
-      $this->option_name,
-      array($this, 'sanitize')
+      self::OPTION_NAME,
+      array('sanitize_callback' => array($this, 'sanitize'))
     );
   }
 
   public function sanitize($input)
   {
     $sanitized_input = array();
-    $tabs = array('personal', 'objective', 'experience', 'education', 'skills', 'design');
+    if (!is_array($input)) {
+      return $sanitized_input;
+    }
 
-    foreach ($tabs as $tab) {
+    foreach (self::TABS as $tab) {
       if (isset($input[$tab]) && is_array($input[$tab])) {
         $sanitized_input[$tab] = $this->sanitize_tab_data($input[$tab]);
       }
@@ -290,25 +364,57 @@ class WP_Resume_Builder_Settings
     $sanitized_tab_data = array();
 
     foreach ($tab_data as $key => $value) {
+      $key = sanitize_key($key);
       if (is_array($value)) {
-        $sanitized_tab_data[$key] = $this->sanitize_array($value);
+        // Repeater entries: renumber so removed items leave no gaps.
+        $entries = array();
+        foreach ($value as $entry) {
+          if (!is_array($entry)) {
+            continue;
+          }
+          $clean = array();
+          foreach ($entry as $sub_key => $sub_value) {
+            $clean[sanitize_key($sub_key)] = $this->sanitize_value($sub_key, (string) $sub_value);
+          }
+          if (implode('', $clean) !== '') {
+            $entries[] = $clean;
+          }
+        }
+        $sanitized_tab_data[$key] = $entries;
       } else {
-        $sanitized_tab_data[$key] = sanitize_text_field($value);
+        $sanitized_tab_data[$key] = $this->sanitize_value($key, (string) $value);
       }
     }
 
     return $sanitized_tab_data;
   }
 
-  private function sanitize_array($array)
+  private function sanitize_value($key, $value)
   {
-    foreach ($array as $key => $value) {
-      if (is_array($value)) {
-        $array[$key] = $this->sanitize_array($value);
-      } else {
-        $array[$key] = sanitize_text_field($value);
-      }
+    switch ($key) {
+      case 'objective_text':
+      case 'description':
+        return wp_kses_post($value);
+      case 'skills':
+        return sanitize_textarea_field($value);
+      case 'email':
+        return sanitize_email($value);
+      case 'website':
+        return esc_url_raw($value);
+      case 'primary_color':
+      case 'secondary_color':
+      case 'text_color':
+      case 'background_color':
+        return (string) sanitize_hex_color($value);
+      case 'font_family':
+        return isset(self::FONTS[$value]) ? $value : '';
+      case 'disable_objective':
+      case 'disable_experience':
+      case 'disable_education':
+      case 'disable_skills':
+        return $value ? '1' : '';
+      default:
+        return sanitize_text_field($value);
     }
-    return $array;
   }
 }
