@@ -128,11 +128,23 @@ class WP_Resume_Builder_Settings
         settings_fields('wp_resume_builder_option_group');
         echo '<input type="hidden" id="wp-resume-builder-active-tab" name="wp_resume_builder_active_tab" value="' . esc_attr($this->active_tab) . '">';
         $this->render_all_tabs();
+        $this->render_keep_data_field();
         submit_button();
         ?>
       </form>
     </div>
 <?php
+  }
+
+  /**
+   * "Keep data when the plugin is deleted", shown under every tab.
+   */
+  private function render_keep_data_field()
+  {
+    echo '<table class="form-table"><tr><th scope="row">' . esc_html__('Uninstall', 'resume-builder') . '</th><td><label>';
+    echo '<input type="checkbox" name="wp_resume_builder_keep_data" value="yes" ' . checked('yes', get_option('wp_resume_builder_keep_data'), false) . ' /> ';
+    echo esc_html__('Keep data when the plugin is deleted', 'resume-builder') . '</label>';
+    echo '<p class="description">' . esc_html__('When unticked, deleting the plugin from the Plugins screen also removes its settings and data.', 'resume-builder') . '</p></td></tr></table>';
   }
 
   private function render_all_tabs()
@@ -340,6 +352,15 @@ class WP_Resume_Builder_Settings
       'wp_resume_builder_option_group',
       self::OPTION_NAME,
       array('sanitize_callback' => array($this, 'sanitize'))
+    );
+    register_setting(
+      'wp_resume_builder_option_group',
+      'wp_resume_builder_keep_data',
+      array(
+        'type'              => 'string',
+        'default'           => 'no',
+        'sanitize_callback' => static fn( $value ) => 'yes' === $value ? 'yes' : 'no',
+      )
     );
   }
 
