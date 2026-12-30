@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<ruleset name="resume-builder">
+	<description>Coding standard for resume-builder: the shared Open WP Club rules.</description>
+
+	<file>resume-builder.php</file>
+	<file>uninstall.php</file>
+	<file>inc</file>
+
+	<rule ref="OpenWPClub"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="resume-builder"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="wp_resume_builder"/>
+				<element value="resume_builder"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>
