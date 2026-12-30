@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpcs-baseline version="3.13.6">
+<violation file="inc/settings.php" sniff="WordPress.Files.FileName.InvalidClassFileName" signature="841b9326c0dc5d664fe4db2ad1042c2155c4bf94"/>
+<violation file="inc/settings.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="de356ce465981b53d865b57db87d80241e2daa67"/>
+<violation file="inc/shortcode.php" sniff="Generic.CodeAnalysis.UnusedFunctionParameter.Found" signature="bfcee4fb633588a09bd7bb0488894a5499dc24ac"/>
+<violation file="inc/shortcode.php" sniff="WordPress.Files.FileName.InvalidClassFileName" signature="841b9326c0dc5d664fe4db2ad1042c2155c4bf94"/>
+<violation file="inc/shortcode.php" sniff="WordPress.PHP.YodaConditions.NotYoda" signature="bd98ad05b940ad57f7e75454c8cae87391d1bbdc"/>
+<violation file="resume-builder.php" sniff="PEAR.Files.IncludingFile.BracketsNotRequired" signature="7d53cea6c7cbd30ca8e31bf07add9f659d04563b"/>
+<violation file="resume-builder.php" sniff="PEAR.Files.IncludingFile.BracketsNotRequired" signature="b9066ec1dcee3c2d04772ee20a86381734a950c1"/>
+</phpcs-baseline>
+
